@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>An Agent Is Just a Folder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500;1,600&family=Spline+Sans:wght@300;400;500;600&family=PT+Mono&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+
+:root{
+  --bg:#12100E;
+  --ink:#EDE7DB;
+  --ink-2:#A79E90;
+  --ink-3:#6E665B;
+  --line:rgba(237,231,219,.12);
+  --line-2:rgba(237,231,219,.055);
+  --accent:#E2663F;
+}
+
+html,body{height:100%;overflow:hidden;background:#12100E}
+body{
+  font-family:'Spline Sans',sans-serif;
+  color:var(--ink);
+  -webkit-font-smoothing:antialiased;
+  text-rendering:optimizeLegibility;
+  background:radial-gradient(135% 90% at 50% -14%, #1C1813 0%, #12100E 60%);
+}
+
+#stage{
+  position:absolute; top:50%; left:50%;
+  width:1280px; height:720px;
+  transform:translate(-50%,-50%);
+  transform-origin:center center;
+}
+
+/* ---------- dossier corner ticks ---------- */
+.tick{position:absolute; width:16px; height:16px; z-index:5; opacity:.5; pointer-events:none}
+.tick::before,.tick::after{content:""; position:absolute; background:var(--line)}
+.tick::before{width:16px; height:1px}
+.tick::after{width:1px; height:16px}
+.tick.tl{left:34px; top:34px} .tick.tl::before{left:0;top:0} .tick.tl::after{left:0;top:0}
+.tick.tr{right:34px; top:34px} .tick.tr::before{right:0;top:0} .tick.tr::after{right:0;top:0}
+.tick.bl{left:34px; bottom:34px} .tick.bl::before{left:0;bottom:0} .tick.bl::after{left:0;bottom:0}
+.tick.br{right:34px; bottom:34px} .tick.br::before{right:0;bottom:0} .tick.br::after{right:0;bottom:0}
+
+/* ---------- nav : file tabs ---------- */
+.nav{
+  position:absolute; left:56px; top:50%; transform:translateY(-50%);
+  z-index:30; display:flex; flex-direction:column; gap:21px;
+}
+.nav::before{content:""; position:absolute; left:-16px; top:2px; bottom:2px; width:1.5px; background:var(--line)}
+.nitem{display:flex; align-items:center; gap:14px; cursor:pointer; height:16px}
+.nidx{
+  font-family:'PT Mono',monospace; font-size:11px; letter-spacing:.04em;
+  color:var(--ink-3); opacity:.6; width:16px; transition:color .5s, opacity .5s;
+}
+.ntab{
+  width:16px; height:13px; border-radius:2px 4px 4px 2px;
+  border:1.5px solid var(--ink-3); background:transparent; opacity:.5;
+  transition:width .55s cubic-bezier(.4,0,.1,1), background .5s, border-color .5s, opacity .5s, box-shadow .5s;
+}
+.nlabel{
+  font-family:'PT Mono',monospace; font-size:12px;
+  letter-spacing:.15em; text-transform:uppercase;
+  color:var(--ink-3); opacity:.55; white-space:nowrap;
+  transition:color .5s, opacity .5s;
+}
+.nitem.done .ntab{background:var(--ink-3); border-color:transparent; opacity:.4}
+.nitem.done .nlabel{opacity:.36}
+.nitem.todo .ntab{opacity:.26}
+.nitem.todo .nlabel{opacity:.26}
+.nitem.todo .nidx{opacity:.3}
+.nitem.active .ntab{
+  width:30px; background:var(--accent); border-color:var(--accent); opacity:1;
+  box-shadow:0 0 15px -2px var(--accent);
+}
+.nitem.active .nlabel{color:var(--ink); opacity:1}
+.nitem.active .nidx{color:var(--accent); opacity:1}
+
+/* ---------- counter ---------- */
+.counter{
+  position:absolute; top:46px; right:58px; z-index:30;
+  font-family:'PT Mono',monospace; font-size:13.5px;
+  letter-spacing:.18em; color:var(--ink-3);
+}
+.counter b{color:var(--ink-2); font-weight:400}
+
+/* ---------- slides ---------- */
+.slide{
+  position:absolute; inset:0;
+  display:flex; flex-direction:column; justify-content:center;
+  padding:74px 92px 74px 250px;
+  opacity:0; transform:translateY(9px); pointer-events:none;
+  transition:opacity .55s ease, transform .55s ease;
+}
+.slide.active{opacity:1; transform:none; pointer-events:auto}
+.wrap{width:100%; max-width:1010px; margin:0 auto}
+
+/* ---------- type ---------- */
+.kicker{
+  display:flex; align-items:center; gap:14px;
+  font-family:'PT Mono',monospace; font-size:13px;
+  letter-spacing:.24em; text-transform:uppercase;
+  color:var(--accent); margin-bottom:28px;
+}
+.kicker::before{content:""; width:24px; height:2px; background:var(--accent); border-radius:2px; box-shadow:0 0 12px -1px var(--accent)}
+
+h1{
+  font-family:'EB Garamond',serif; font-weight:500;
+  font-size:62px; line-height:1.08; letter-spacing:.002em; color:var(--ink);
+}
+h1.big{font-size:72px}
+h1 .em{font-style:italic; color:var(--accent); font-weight:500}
+.title{
+  font-family:'EB Garamond',serif; font-weight:500;
+  font-size:44px; line-height:1.1; color:var(--ink);
+}
+.title .em{font-style:italic; color:var(--accent)}
+.lead{
+  font-family:'Spline Sans',sans-serif; font-weight:300;
+  font-size:20px; line-height:1.55; color:var(--ink-2); max-width:600px;
+}
+.sub{
+  font-family:'EB Garamond',serif; font-style:italic; font-weight:400;
+  font-size:24px; line-height:1.4; color:var(--ink-2); margin-top:18px;
+}
+.tag{
+  font-family:'PT Mono',monospace; font-size:12.5px;
+  letter-spacing:.14em; text-transform:uppercase; color:var(--ink-3);
+}
+.tag.acc{color:var(--accent)}
+.note{font-family:'PT Mono',monospace; font-size:12.5px; letter-spacing:.08em; color:var(--ink-3)}
+
+/* ---------- primitives ---------- */
+.row{display:flex; align-items:center}
+.col{display:flex; flex-direction:column}
+.panel{border:1px solid var(--line); border-radius:13px; background:rgba(237,231,219,.018)}
+.g{stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
+
+/* stroked chevron / arrow */
+.chev{width:22px; height:22px; flex:none}
+.chev path{fill:none; stroke:var(--accent); stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round}
+.chev.dim path{stroke:var(--ink-3)}
+.flow{height:2px; background:var(--line); flex:1; min-width:24px}
+.flow.acc{background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 25%,transparent),var(--accent))}
+
+/* ---------- folder hero ---------- */
+.folder{
+  position:relative; width:566px;
+  border:1px solid var(--line); border-radius:3px 16px 16px 16px;
+  background:rgba(237,231,219,.022); padding:26px 36px 30px;
+}
+.ftab{
+  position:absolute; left:-1px; top:0; transform:translateY(-100%);
+  background:#181511; border:1px solid var(--line); border-bottom:none;
+  border-radius:8px 8px 0 0; padding:7px 18px 9px;
+  font-family:'PT Mono',monospace; font-size:11.5px; letter-spacing:.16em;
+  text-transform:uppercase; color:var(--ink-2);
+}
+.frow{display:flex; align-items:center; gap:20px; padding:15px 2px}
+.frow + .frow{border-top:1px solid var(--line-2)}
+.nbadge{
+  font-family:'PT Mono',monospace; font-size:12px; letter-spacing:.02em;
+  color:var(--accent); border:1px solid color-mix(in srgb,var(--accent) 38%,var(--line));
+  border-radius:6px; padding:5px 9px; white-space:nowrap;
+}
+.ficon{width:26px; height:26px; color:var(--ink-2); flex:none}
+.fttl{font-family:'EB Garamond',serif; font-size:26px; color:var(--ink); line-height:1}
+.fmeta{margin-left:auto; font-family:'PT Mono',monospace; font-size:11px; letter-spacing:.13em; text-transform:uppercase; color:var(--ink-3)}
+
+/* ---------- brief (instructions sheet) ---------- */
+.brief{
+  position:relative; max-width:752px;
+  border:1px solid var(--line); border-radius:4px 16px 16px 16px;
+  background:rgba(237,231,219,.022); padding:34px 42px 36px;
+}
+.brief::before{content:""; position:absolute; left:0; top:26px; bottom:26px; width:2px; border-radius:2px; background:var(--accent); box-shadow:0 0 14px -2px var(--accent)}
+.btab{
+  position:absolute; top:-12px; left:30px; background:var(--bg); padding:0 12px;
+  font-family:'PT Mono',monospace; font-size:11.5px; letter-spacing:.22em;
+  text-transform:uppercase; color:var(--accent);
+}
+.brief p{
+  font-family:'PT Mono',monospace; font-size:19.5px; line-height:1.95; color:#DBD5C8;
+}
+.brief p + p{margin-top:5px}
+.var{
+  color:var(--accent); background:color-mix(in srgb,var(--accent) 14%,transparent);
+  padding:2px 8px; border-radius:6px;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 38%,transparent);
+}
+.hl{
+  color:#FFFFFF; background:color-mix(in srgb,var(--accent) 20%,transparent);
+  box-shadow:inset 0 -2px 0 0 var(--accent); padding:2px 6px; border-radius:5px;
+}
+
+/* ---------- chips / pills ---------- */
+.pill{
+  display:inline-flex; align-items:center; gap:10px; padding:12px 20px;
+  border:1px solid var(--line); border-radius:11px; background:rgba(237,231,219,.02);
+  font-family:'Spline Sans',sans-serif; font-size:18px; color:var(--ink);
+}
+.pill.acc{border-color:var(--accent); box-shadow:0 0 26px -14px var(--accent); background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.pill.dash{border-style:dashed; border-color:var(--ink-3)}
+.struck{position:relative; color:var(--ink-2); opacity:.8}
+.struck::after{content:""; position:absolute; left:-6px; right:-6px; top:52%; height:2.5px; border-radius:2px; background:var(--accent); transform:rotate(-3deg); box-shadow:0 0 10px -2px var(--accent)}
+
+.advtag{
+  font-family:'PT Mono',monospace; font-size:10.5px; letter-spacing:.18em;
+  text-transform:uppercase; color:var(--accent);
+  border:1px dashed color-mix(in srgb,var(--accent) 55%,transparent); border-radius:5px;
+  padding:4px 8px;
+}
+
+/* logos */
+.logo{height:30px; width:auto; display:block; opacity:.96}
+.logo.sm{height:24px}
+
+/* reveals */
+.fade{opacity:0; transform:translateY(8px); transition:opacity .5s ease, transform .5s ease}
+.fade.on{opacity:1; transform:none}
+.slide.recap .fade.on{opacity:.3}
+.slide.recap .fade.cur{opacity:1}
+
+/* recap */
+.rt{width:22px; height:2px; border-radius:2px; background:var(--accent); box-shadow:0 0 10px -1px var(--accent); flex:none}
+.rtx{font-family:'EB Garamond',serif; font-size:28px; line-height:1.32; color:var(--ink); letter-spacing:.004em}
+.rtx em{font-style:italic; color:var(--accent)}
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <span class="tick tl"></span><span class="tick tr"></span><span class="tick bl"></span><span class="tick br"></span>
+
+  <nav class="nav" id="nav"></nav>
+  <div class="counter"><b id="cnum">01</b> / <span id="ctot">11</span></div>
+
+  <!-- ========================================================= -->
+  <!-- CH 0 · WHAT IT IS -->
+  <!-- ========================================================= -->
+
+  <!-- 1 · chat vs agent (macro) -->
+  <section class="slide" data-ch="0">
+    <div class="wrap">
+      <div class="kicker">What an agent actually is</div>
+      <h1 style="margin-bottom:52px">Chat answers.<br>An agent <span class="em">does the work</span>.</h1>
+
+      <div class="row" style="gap:40px; align-items:stretch; justify-content:center">
+        <!-- chat -->
+        <div class="panel" style="flex:1; max-width:400px; padding:38px 36px; display:flex; flex-direction:column; align-items:center; text-align:center; gap:22px">
+          <span class="tag">Chat</span>
+          <svg width="52" height="52" viewBox="0 0 24 24" class="g" stroke="var(--ink-2)" stroke-width="1.5"><path d="M21 11.5a8.38 8.38 0 0 1-8.5 8.5 8.5 8.5 0 0 1-3.8-.9L3 21l1.9-5.7a8.5 8.5 0 0 1-.9-3.8A8.38 8.38 0 0 1 12.5 3 8.38 8.38 0 0 1 21 11.5z"/><line x1="8.5" y1="10.5" x2="15.5" y2="10.5"/><line x1="8.5" y1="13.5" x2="13" y2="13.5"/></svg>
+          <div style="font-family:'EB Garamond',serif; font-size:29px; color:var(--ink-2); line-height:1.15">You still do<br>the work</div>
+        </div>
+        <!-- agent -->
+        <div class="panel" style="flex:1; max-width:400px; padding:38px 36px; display:flex; flex-direction:column; align-items:center; text-align:center; gap:22px; border-color:var(--accent); box-shadow:0 0 38px -20px var(--accent)">
+          <span class="tag acc">Agent</span>
+          <svg width="52" height="52" viewBox="0 0 24 24" class="g" stroke="var(--accent)" stroke-width="1.5"><rect x="3.5" y="4" width="17" height="16.5" rx="2.2"/><path d="M7.5 9.5l1.8 1.8 3.4-3.4"/><path d="M7.5 15l1.8 1.8 3.4-3.4"/></svg>
+          <div style="font-family:'EB Garamond',serif; font-size:29px; color:var(--ink); line-height:1.15">You get<br>the result</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 · the running example -->
+  <section class="slide" data-ch="0">
+    <div class="wrap">
+      <div class="kicker">A job you already do</div>
+      <h1 style="margin-bottom:48px">An example: <span class="em">overdue invoices</span>.</h1>
+
+      <div class="row" style="gap:0; justify-content:space-between; align-items:flex-start; max-width:920px">
+        <div class="col" style="align-items:center; gap:14px; width:180px">
+          <div class="panel" style="width:64px; height:64px; display:flex; align-items:center; justify-content:center; color:var(--accent)">
+            <svg width="28" height="28" viewBox="0 0 24 24" class="g" stroke-width="1.7"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="14" y2="18"/></svg>
+          </div>
+          <div class="tag" style="text-align:center">Pull the<br>overdue list</div>
+        </div>
+        <svg class="chev" viewBox="0 0 24 24" style="margin-top:21px"><path d="M9 6l6 6-6 6"/></svg>
+        <div class="col" style="align-items:center; gap:14px; width:180px">
+          <div class="panel" style="width:64px; height:64px; display:flex; align-items:center; justify-content:center; color:var(--accent)">
+            <svg width="28" height="28" viewBox="0 0 24 24" class="g" stroke-width="1.7"><line x1="6" y1="7" x2="20" y2="7"/><line x1="6" y1="12" x2="16" y2="12"/><line x1="6" y1="17" x2="11" y2="17"/><path d="M3 5l0 14"/></svg>
+          </div>
+          <div class="tag" style="text-align:center">Rank who&rsquo;s<br>worst</div>
+        </div>
+        <svg class="chev" viewBox="0 0 24 24" style="margin-top:21px"><path d="M9 6l6 6-6 6"/></svg>
+        <div class="col" style="align-items:center; gap:14px; width:180px">
+          <div class="panel" style="width:64px; height:64px; display:flex; align-items:center; justify-content:center; color:var(--accent)">
+            <svg width="28" height="28" viewBox="0 0 24 24" class="g" stroke-width="1.7"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+          </div>
+          <div class="tag" style="text-align:center">Draft the<br>nudge emails</div>
+        </div>
+        <svg class="chev" viewBox="0 0 24 24" style="margin-top:21px"><path d="M9 6l6 6-6 6"/></svg>
+        <div class="col" style="align-items:center; gap:14px; width:180px">
+          <div class="panel" style="width:64px; height:64px; display:flex; align-items:center; justify-content:center; border-color:var(--accent); box-shadow:0 0 26px -14px var(--accent); color:var(--accent)">
+            <svg width="28" height="28" viewBox="0 0 24 24" class="g" stroke-width="1.8"><path d="M20 6L9 17l-5-5"/></svg>
+          </div>
+          <div class="tag acc" style="text-align:center; color:var(--accent)">Brought back<br>to you</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- CH 1 · THE FOLDER -->
+  <!-- ========================================================= -->
+
+  <!-- 3 · the home = a folder -->
+  <section class="slide" data-ch="1">
+    <div class="wrap">
+      <div class="kicker">The home</div>
+      <h1 style="margin-bottom:6px">One folder. <span class="em">One job.</span></h1>
+
+      <div class="row" style="gap:50px; align-items:center; margin-top:34px">
+        <div class="folder">
+          <span class="ftab">Project &middot; one job</span>
+          <div class="frow">
+            <span class="nbadge">Part 1</span>
+            <svg class="ficon" viewBox="0 0 24 24"><path class="g" d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path class="g" d="M14 3v5h5"/><path class="g" d="M9 13h6"/><path class="g" d="M9 17h4"/></svg>
+            <span class="fttl">Instructions</span>
+            <span class="fmeta">the brief</span>
+          </div>
+          <div class="frow">
+            <span class="nbadge">Part 2</span>
+            <svg class="ficon" viewBox="0 0 24 24"><path class="g" d="M9 17H7A5 5 0 0 1 7 7h2"/><path class="g" d="M15 7h2a5 5 0 0 1 0 10h-2"/><path class="g" d="M8 12h8"/></svg>
+            <span class="fttl">Connections</span>
+            <span class="fmeta">your tools</span>
+          </div>
+          <div class="frow">
+            <span class="nbadge">Part 3</span>
+            <svg class="ficon" viewBox="0 0 24 24"><polygon class="g" points="6 4 20 12 6 20 6 4"/></svg>
+            <span class="fttl">Trigger</span>
+            <span class="fmeta">what starts it</span>
+          </div>
+        </div>
+
+        <!-- same home, two places -->
+        <div class="col" style="gap:22px">
+          <div class="note" style="letter-spacing:.18em">SAME HOME, TWO PLACES</div>
+          <div class="row" style="gap:16px; align-items:center">
+            <div class="panel" style="width:50px; height:50px; display:flex; align-items:center; justify-content:center; color:var(--ink-2)">
+              <svg width="25" height="25" viewBox="0 0 24 24" class="g" stroke-width="1.7"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8.5h18"/><circle cx="6" cy="6.2" r="0.6" fill="currentColor" stroke="none"/><circle cx="8.6" cy="6.2" r="0.6" fill="currentColor" stroke="none"/></svg>
+            </div>
+            <div class="col" style="gap:3px">
+              <span class="note" style="letter-spacing:.14em">IN THE BROWSER</span>
+              <span style="font-family:'EB Garamond',serif; font-size:24px; color:var(--ink)">a Project</span>
+            </div>
+          </div>
+          <div class="row" style="gap:16px; align-items:center">
+            <div class="panel" style="width:50px; height:50px; display:flex; align-items:center; justify-content:center; color:var(--ink-2)">
+              <svg width="25" height="25" viewBox="0 0 24 24" class="g" stroke-width="1.7"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+            </div>
+            <div class="col" style="gap:3px">
+              <span class="note" style="letter-spacing:.14em">ON YOUR DESKTOP</span>
+              <span style="font-family:'EB Garamond',serif; font-size:24px; color:var(--ink)">a folder</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 · part one : instructions (the brief) -->
+  <section class="slide" data-ch="1">
+    <div class="wrap">
+      <div class="row" style="gap:16px; align-items:baseline; margin-bottom:24px">
+        <span class="nbadge" style="font-size:13px">Part 1</span>
+        <div class="title">The <span class="em">brief</span>.</div>
+      </div>
+
+      <div class="brief">
+        <span class="btab">Instructions</span>
+        <p>Find every customer who is <span class="var">[30+ days]</span> overdue.</p>
+        <p><span class="hl">Rank them</span> from most to least overdue.</p>
+        <p>Draft a short nudge email in <span class="var">[my tone of voice]</span>.</p>
+        <p>If they pass <span class="var">[60 days]</span>, <span class="hl">follow up harder</span>.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5 · part two : connections -->
+  <section class="slide" data-ch="1">
+    <div class="wrap">
+      <div class="row" style="gap:16px; align-items:baseline; margin-bottom:30px">
+        <span class="nbadge" style="font-size:13px">Part 2</span>
+        <div class="title">Let it <span class="em">reach in</span>.</div>
+      </div>
+
+      <svg viewBox="0 0 880 312" style="width:100%; max-width:830px; display:block">
+        <defs>
+          <marker id="c-arrow" markerWidth="12" markerHeight="12" refX="8" refY="5" orient="auto"><path d="M1,1 L9,5 L1,9" fill="none" stroke="var(--accent)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></marker>
+        </defs>
+
+        <rect x="58" y="116" width="150" height="74" rx="15" fill="color-mix(in srgb,var(--accent) 8%,transparent)" stroke="var(--accent)" stroke-width="1.8"/>
+        <text x="133" y="150" text-anchor="middle" font-family="Spline Sans" font-size="19" font-weight="500" fill="var(--ink)">Your AI</text>
+        <text x="133" y="172" text-anchor="middle" font-family="PT Mono" font-size="11.5" letter-spacing="2" fill="var(--accent)">THE AGENT</text>
+
+        <path d="M208,140 C 360,96 430,70 560,70" fill="none" stroke="var(--accent)" stroke-width="2.4" marker-end="url(#c-arrow)"/>
+        <path d="M208,153 C 360,153 430,153 560,153" fill="none" stroke="var(--accent)" stroke-width="2.4" marker-end="url(#c-arrow)"/>
+        <path d="M208,166 C 360,210 430,236 560,236" fill="none" stroke="var(--accent)" stroke-width="2.4" marker-end="url(#c-arrow)"/>
+
+        <g>
+          <rect x="578" y="42" width="232" height="56" rx="12" fill="none" stroke="var(--line)" stroke-width="1.4"/>
+          <g transform="translate(602,58)" class="g" stroke="var(--ink-2)" stroke-width="1.7"><rect x="0" y="0" width="24" height="20" rx="2.5"/><path d="M0 3l12 8 12-8"/></g>
+          <text x="646" y="76" font-family="Spline Sans" font-size="18" fill="var(--ink)">Your email</text>
+        </g>
+        <g>
+          <rect x="578" y="125" width="232" height="56" rx="12" fill="none" stroke="var(--line)" stroke-width="1.4"/>
+          <g transform="translate(602,141)" class="g" stroke="var(--ink-2)" stroke-width="1.7"><rect x="0" y="2" width="24" height="20" rx="2.5"/><path d="M0 8h24"/><path d="M7 0v5"/><path d="M17 0v5"/></g>
+          <text x="646" y="159" font-family="Spline Sans" font-size="18" fill="var(--ink)">Your calendar</text>
+        </g>
+        <g>
+          <rect x="578" y="208" width="232" height="56" rx="12" fill="none" stroke="var(--line)" stroke-width="1.4"/>
+          <g transform="translate(603,224)" class="g" stroke="var(--ink-2)" stroke-width="1.7"><path d="M2 21V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v16"/><path d="M6 8h8"/><path d="M6 12h8"/><path d="M6 16h5"/></g>
+          <text x="646" y="242" font-family="Spline Sans" font-size="18" fill="var(--ink)">Accounting app</text>
+        </g>
+      </svg>
+    </div>
+  </section>
+
+  <!-- 6 · part three : trigger -->
+  <section class="slide" data-ch="1">
+    <div class="wrap">
+      <div class="row" style="gap:16px; align-items:baseline; margin-bottom:34px">
+        <span class="nbadge" style="font-size:13px">Part 3</span>
+        <div class="title">What <span class="em">starts</span> it.</div>
+      </div>
+
+      <div class="row" style="gap:26px; align-items:stretch; justify-content:center">
+        <div class="panel" style="flex:1; max-width:262px; padding:30px 26px; border-color:var(--accent); box-shadow:0 0 30px -18px var(--accent)">
+          <svg width="34" height="34" viewBox="0 0 24 24" class="g" stroke="var(--accent)" stroke-width="1.6"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11"/><path d="M12 11V4.5a1.5 1.5 0 0 1 3 0V11"/><path d="M15 11V6.5a1.5 1.5 0 0 1 3 0V14a6 6 0 0 1-6 6h-2a6 6 0 0 1-5.2-3l-1.6-3a1.5 1.5 0 0 1 2.6-1.5L9 12"/></svg>
+          <div style="font-family:'EB Garamond',serif; font-size:27px; color:var(--ink); margin-top:20px">By hand</div>
+          <div class="note" style="margin-top:9px; letter-spacing:.1em">CLICK&nbsp;OR&nbsp;JUST&nbsp;ASK</div>
+        </div>
+        <div class="panel" style="flex:1; max-width:262px; padding:30px 26px">
+          <svg width="34" height="34" viewBox="0 0 24 24" class="g" stroke="var(--ink-2)" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>
+          <div style="font-family:'EB Garamond',serif; font-size:27px; color:var(--ink); margin-top:20px">On a clock</div>
+          <div class="note" style="margin-top:9px; letter-spacing:.1em">EVERY&nbsp;MORNING</div>
+        </div>
+        <div class="panel" style="flex:1; max-width:262px; padding:30px 26px; position:relative; border-style:dashed">
+          <svg width="34" height="34" viewBox="0 0 24 24" class="g" stroke="var(--ink-2)" stroke-width="1.6"><polygon points="13 2 4 14 11 14 10 22 20 9 13 9 13 2"/></svg>
+          <div style="font-family:'EB Garamond',serif; font-size:27px; color:var(--ink); margin-top:20px">On an event</div>
+          <div class="note" style="margin-top:9px; letter-spacing:.1em">INVOICE&nbsp;HITS&nbsp;30&nbsp;DAYS</div>
+          <span class="advtag" style="position:absolute; top:18px; right:18px">Advanced</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7 · built in, for free -->
+  <section class="slide" data-ch="1">
+    <div class="wrap">
+      <div class="kicker">And two parts you never set up</div>
+      <h1 style="margin-bottom:34px">Two are <span class="em">built in</span>.</h1>
+
+      <div class="row" style="gap:44px; align-items:center; justify-content:center">
+        <div class="col" style="gap:18px">
+          <div class="pill acc" style="width:300px"><svg width="26" height="26" viewBox="0 0 24 24" class="g" stroke="var(--accent)" stroke-width="1.6"><rect x="8" y="8" width="8" height="8" rx="1.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg><div class="col" style="gap:2px"><span style="font-size:19px">Brain</span><span class="note" style="letter-spacing:.1em">THE AI MODEL</span></div></div>
+          <div class="pill acc" style="width:300px"><svg width="26" height="26" viewBox="0 0 24 24" class="g" stroke="var(--accent)" stroke-width="1.6"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg><div class="col" style="gap:2px"><span style="font-size:19px">Memory</span><span class="note" style="letter-spacing:.1em">REMEMBERS ACROSS CHATS</span></div></div>
+        </div>
+
+        <div style="width:1px; height:200px; background:var(--line)"></div>
+
+        <div class="col" style="gap:18px; max-width:360px">
+          <div class="row" style="gap:22px; align-items:center">
+            <img src="logos/cowork.png" alt="Cowork" style="height:46px; width:auto">
+            <img src="logos/codex.png" alt="Codex" style="height:46px; width:auto">
+          </div>
+          <span class="advtag" style="align-self:flex-start; border-color:var(--line); color:var(--ink-3)">Desktop bonus</span>
+          <div class="title" style="font-size:27px; line-height:1.18">Give it a <span class="em">notebook</span>.</div>
+          <div class="row" style="gap:12px; flex-wrap:wrap; align-items:center">
+            <span class="pill dash" style="padding:9px 15px; font-size:15px">insights.md</span>
+            <span class="pill dash" style="padding:9px 15px; font-size:15px">lessons.md</span>
+            <span class="note" style="font-size:18px; color:var(--ink-2)">&hellip;</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- CH 2 · IN CHARGE -->
+  <!-- ========================================================= -->
+
+  <!-- 8 · you review the risky ones -->
+  <section class="slide" data-ch="2">
+    <div class="wrap">
+      <div class="kicker">Most of the time, it just runs</div>
+      <h1 style="margin-bottom:44px">You <span class="em">review</span> the risky ones.</h1>
+
+      <div class="col" style="gap:20px; max-width:900px; margin:0 auto">
+        <!-- high-risk lane (focal) -->
+        <div class="row" style="gap:18px; align-items:center">
+          <div class="panel" style="width:296px; padding:18px 22px; border-color:var(--accent); box-shadow:0 0 30px -18px var(--accent); flex:none">
+            <span class="tag acc" style="color:var(--accent)">HIGH-RISK</span>
+            <div class="col" style="gap:12px; margin-top:14px">
+              <div class="row" style="gap:12px; align-items:center"><svg width="19" height="19" viewBox="0 0 24 24" class="g" stroke="var(--accent)" stroke-width="1.7"><line x1="12" y1="4" x2="12" y2="20"/><line x1="7.5" y1="20" x2="16.5" y2="20"/><line x1="4" y1="8" x2="20" y2="8"/><path d="M4 8l-2.4 5.4h4.8z"/><path d="M20 8l-2.4 5.4h4.8z"/></svg><span style="font-size:16px; color:var(--ink)">Legal liability</span></div>
+              <div class="row" style="gap:12px; align-items:center"><svg width="19" height="19" viewBox="0 0 24 24" class="g" stroke="var(--accent)" stroke-width="1.7"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><line x1="6" y1="9.5" x2="6" y2="14.5"/><line x1="18" y1="9.5" x2="18" y2="14.5"/></svg><span style="font-size:16px; color:var(--ink)">Financial liability</span></div>
+              <div class="row" style="gap:12px; align-items:center"><svg width="19" height="19" viewBox="0 0 24 24" class="g" stroke="var(--accent)" stroke-width="1.7"><polygon points="12 3 14.6 8.6 20.5 9.3 16 13.3 17.3 19.2 12 16.1 6.7 19.2 8 13.3 3.5 9.3 9.4 8.6"/></svg><span style="font-size:16px; color:var(--ink)">Brand reputation</span></div>
+            </div>
+          </div>
+          <svg class="chev" viewBox="0 0 24 24" style="width:20px;height:20px"><path d="M9 6l6 6-6 6"/></svg>
+          <div class="panel" style="padding:20px 24px; border-color:var(--accent); background:color-mix(in srgb,var(--accent) 11%,transparent); display:flex; align-items:center; gap:13px; flex:none; box-shadow:0 0 26px -16px var(--accent)">
+            <svg width="23" height="23" viewBox="0 0 24 24" class="g" stroke="var(--accent)" stroke-width="1.7"><path d="M1.5 12S5 5 12 5s10.5 7 10.5 7-3.5 7-10.5 7S1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3"/></svg>
+            <span style="font-family:'EB Garamond',serif; font-size:25px; color:var(--ink)">You <span style="font-style:italic; color:var(--accent)">review</span></span>
+          </div>
+          <svg class="chev" viewBox="0 0 24 24" style="width:20px;height:20px"><path d="M9 6l6 6-6 6"/></svg>
+          <div class="panel" style="padding:20px 24px; flex:none"><span style="font-family:'EB Garamond',serif; font-size:24px; color:var(--ink)">It sends</span></div>
+        </div>
+
+        <!-- low-risk lane -->
+        <div class="row" style="gap:18px; align-items:center">
+          <div class="panel" style="width:296px; padding:16px 22px; flex:none">
+            <span class="tag">LOW-RISK</span>
+            <div style="font-family:'EB Garamond',serif; font-size:21px; color:var(--ink-2); margin-top:8px">Everything else</div>
+          </div>
+          <svg class="chev dim" viewBox="0 0 24 24" style="width:20px;height:20px"><path d="M9 6l6 6-6 6"/></svg>
+          <div class="panel" style="padding:16px 24px; flex:none"><span style="font-family:'EB Garamond',serif; font-size:22px; color:var(--ink-2)">It runs on its own</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- CH 3 · TWO TESTS -->
+  <!-- ========================================================= -->
+
+  <!-- 9 · question one : same shape (= the steps) -->
+  <section class="slide" data-ch="3">
+    <div class="wrap">
+      <div class="row" style="gap:14px; align-items:baseline; margin-bottom:30px">
+        <span class="note acc" style="color:var(--accent); letter-spacing:.2em">QUESTION ONE</span>
+        <div class="title" style="font-size:40px">Same <span class="em">shape</span> every time?</div>
+      </div>
+
+      <!-- has a shape : the same steps repeat -->
+      <div style="margin-bottom:8px">
+        <div style="font-family:'EB Garamond',serif; font-size:24px; color:var(--ink); margin-bottom:15px">Chasing overdue invoices</div>
+        <div class="row" style="gap:11px; align-items:center">
+          <div class="pill acc" style="flex:1; justify-content:center; padding:13px 6px; font-size:15.5px">Find who&rsquo;s overdue</div>
+          <svg class="chev" viewBox="0 0 24 24" style="width:15px;height:15px"><path d="M9 6l6 6-6 6"/></svg>
+          <div class="pill acc" style="flex:1; justify-content:center; padding:13px 6px; font-size:15.5px">Rank them</div>
+          <svg class="chev" viewBox="0 0 24 24" style="width:15px;height:15px"><path d="M9 6l6 6-6 6"/></svg>
+          <div class="pill acc" style="flex:1; justify-content:center; padding:13px 6px; font-size:15.5px">Draft the nudge</div>
+          <svg class="chev" viewBox="0 0 24 24" style="width:15px;height:15px"><path d="M9 6l6 6-6 6"/></svg>
+          <div class="pill acc" style="flex:1; justify-content:center; padding:13px 6px; font-size:15.5px">Same kind of result</div>
+        </div>
+        <div class="row" style="gap:11px; align-items:center; margin-top:14px">
+          <svg width="18" height="18" viewBox="0 0 24 24" class="g" stroke="var(--accent)" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v4h4"/></svg>
+          <span style="font-family:'Spline Sans',sans-serif; font-weight:300; font-size:15.5px; color:var(--ink-2)">Only the names and amounts change.</span>
+        </div>
+      </div>
+
+      <div style="height:1px; background:var(--line); margin:24px 0"></div>
+
+      <!-- no shape : different every time -->
+      <div>
+        <div style="font-family:'EB Garamond',serif; font-size:24px; color:var(--ink-2); margin-bottom:15px">Planning a 5&#8209;year strategy</div>
+        <div class="row" style="gap:13px; align-items:center">
+          <div class="pill dash" style="padding:11px 26px; font-size:18px; color:var(--ink-3)">?</div>
+          <svg class="chev dim" viewBox="0 0 24 24" style="width:15px;height:15px"><path d="M9 6l6 6-6 6"/></svg>
+          <div class="pill dash" style="padding:11px 26px; font-size:18px; color:var(--ink-3)">?</div>
+          <svg class="chev dim" viewBox="0 0 24 24" style="width:15px;height:15px"><path d="M9 6l6 6-6 6"/></svg>
+          <div class="pill dash" style="padding:11px 26px; font-size:18px; color:var(--ink-3)">?</div>
+          <span style="font-family:'Spline Sans',sans-serif; font-weight:300; font-size:15.5px; color:var(--ink-3); margin-left:16px">Different steps every time.</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 10 · question two : often enough -->
+  <section class="slide" data-ch="3">
+    <div class="wrap">
+      <div class="row" style="gap:14px; align-items:baseline; margin-bottom:40px">
+        <span class="note acc" style="color:var(--accent); letter-spacing:.2em">QUESTION TWO</span>
+        <div class="title" style="font-size:40px">Often <span class="em">enough</span> to be worth it?</div>
+      </div>
+
+      <div style="max-width:840px; margin:0 auto">
+        <div style="position:relative; height:14px; border-radius:8px; background:linear-gradient(90deg, rgba(237,231,219,.08) 0%, rgba(237,231,219,.08) 38%, color-mix(in srgb,var(--accent) 40%,transparent) 62%, var(--accent) 100%); box-shadow:0 0 30px -18px var(--accent)"></div>
+
+        <div class="row" style="justify-content:space-between; margin-top:30px; align-items:flex-start">
+          <div class="col" style="gap:10px; max-width:300px">
+            <div class="tag" style="color:var(--ink-2)">ONCE A YEAR</div>
+            <div style="font-family:'EB Garamond',serif; font-size:30px; color:var(--ink-2)">Just a chat.</div>
+          </div>
+          <div class="col" style="gap:10px; max-width:340px; text-align:right; align-items:flex-end">
+            <div class="tag acc" style="color:var(--accent)">EVERY DAY / WEEK</div>
+            <div style="font-family:'EB Garamond',serif; font-size:30px; color:var(--ink)">Set it up <span style="font-style:italic; color:var(--accent)">once</span>.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- CH 4 · RECAP -->
+  <!-- ========================================================= -->
+
+  <!-- 11 · recap -->
+  <section class="slide recap" data-ch="4">
+    <div class="wrap">
+      <div class="kicker">The whole thing</div>
+      <h1 style="margin-bottom:44px">An agent is just a <span class="em">folder</span>.</h1>
+
+      <div class="row" style="gap:54px; align-items:center">
+        <div class="folder" style="width:300px; padding:20px 26px; flex:none">
+          <span class="ftab" style="font-size:10.5px; padding:6px 14px 8px">One job</span>
+          <div class="frow" style="padding:11px 2px; gap:14px"><span class="nbadge" style="font-size:11px; padding:4px 8px">1</span><span class="fttl" style="font-size:21px">Instructions</span></div>
+          <div class="frow" style="padding:11px 2px; gap:14px"><span class="nbadge" style="font-size:11px; padding:4px 8px">2</span><span class="fttl" style="font-size:21px">Connections</span></div>
+          <div class="frow" style="padding:11px 2px; gap:14px"><span class="nbadge" style="font-size:11px; padding:4px 8px">3</span><span class="fttl" style="font-size:21px">Trigger</span></div>
+        </div>
+
+        <div class="col" style="gap:26px">
+          <div class="row fade" data-s="1" style="gap:18px; align-items:center"><span class="rt"></span><span class="rtx">It does the work &mdash; you gave it <em>access</em>, and let it run.</span></div>
+          <div class="row fade" data-s="2" style="gap:18px; align-items:center"><span class="rt"></span><span class="rtx">You stay <em>responsible</em> for anything high&#8209;stakes.</span></div>
+          <div class="row fade" data-s="3" style="gap:18px; align-items:center"><span class="rt"></span><span class="rtx">Build one where the job has a <em>shape</em> &mdash; and repeats.</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+/* ---------- chapters ---------- */
+const ACC = ['#E2663F','#46B98C','#5E9BF6','#3FBCC4','#DCC9A0'];
+const NAV = ['What it is','The folder','In charge','Two tests','Recap'];
+
+const stage  = document.getElementById('stage');
+const slides = [...document.querySelectorAll('.slide')];
+const navEl  = document.getElementById('nav');
+const cnum   = document.getElementById('cnum');
+document.getElementById('ctot').textContent = String(slides.length).padStart(2,'0');
+
+slides.forEach(s => s.style.setProperty('--accent', ACC[+s.dataset.ch]));
+
+const chFirst = {};
+slides.forEach((s,i)=>{ const c=+s.dataset.ch; if(chFirst[c]===undefined) chFirst[c]=i; });
+
+NAV.forEach((label,i)=>{
+  const item = document.createElement('div');
+  item.className = 'nitem';
+  item.innerHTML = `<span class="nidx">${String(i+1).padStart(2,'0')}</span><span class="ntab"></span><span class="nlabel">${label}</span>`;
+  item.addEventListener('click', ()=> show(chFirst[i] ?? 0, 1));
+  navEl.appendChild(item);
+});
+const navItems = [...navEl.children];
+
+function size(){
+  const vw = innerWidth, vh = innerHeight;
+  const W  = Math.max(1200, Math.min(1640, Math.round(720*vw/vh)));
+  stage.style.width = W+'px';
+  const s = Math.min(vw/W, vh/720);
+  stage.style.transform = `translate(-50%,-50%) scale(${s})`;
+}
+addEventListener('resize', size); size();
+
+let ci = 0, si = 0, selfHash = false;
+
+const maxStep = sl => {
+  const f = [...sl.querySelectorAll('.fade')].map(e=>+e.dataset.s);
+  return f.length ? Math.max(...f) : 0;
+};
+
+function applyReveal(sl){
+  const recap = sl.classList.contains('recap');
+  sl.querySelectorAll('.fade').forEach(f=>{
+    const s = +f.dataset.s;
+    f.classList.toggle('on', s <= si);
+    if (recap) f.classList.toggle('cur', s === si);
+  });
+}
+
+function show(n, dir){
+  ci = (n + slides.length) % slides.length;
+  const sl = slides[ci];
+  si = dir < 0 ? maxStep(sl) : 0;
+
+  slides.forEach((s,k)=>s.classList.toggle('active', k===ci));
+  applyReveal(sl);
+
+  const ch = +sl.dataset.ch;
+  navEl.style.setProperty('--accent', ACC[ch]);
+  navItems.forEach((it,k)=>{
+    it.classList.toggle('done',   k <  ch);
+    it.classList.toggle('active', k === ch);
+    it.classList.toggle('todo',   k >  ch);
+  });
+
+  cnum.textContent = String(ci+1).padStart(2,'0');
+
+  const h = '#'+(ci+1);
+  if (location.hash !== h){ selfHash = true; location.hash = h; }
+}
+
+function next(){
+  if (si < maxStep(slides[ci])){ si++; applyReveal(slides[ci]); }
+  else if (ci < slides.length-1) show(ci+1, 1);
+}
+function prev(){
+  if (si > 0){ si--; applyReveal(slides[ci]); }
+  else if (ci > 0) show(ci-1, -1);
+}
+
+addEventListener('keydown', e=>{
+  if (e.key==='ArrowRight' || e.key==='PageDown'){ e.preventDefault(); next(); }
+  else if (e.key==='ArrowLeft' || e.key==='PageUp'){ e.preventDefault(); prev(); }
+  else if (e.key==='Home'){ e.preventDefault(); show(0,1); }
+  else if (e.key==='End'){ e.preventDefault(); show(slides.length-1,1); }
+});
+
+function fromHash(){
+  const m = (location.hash||'').replace('#','').split('.');
+  const p = parseInt(m[0],10);
+  if (!isNaN(p)){ show(p-1, 1); if (m[1]){ si=Math.min(+m[1],maxStep(slides[ci])); applyReveal(slides[ci]); } }
+  else show(0,1);
+}
+addEventListener('hashchange', ()=>{
+  if (selfHash){ selfHash = false; return; }
+  fromHash();
+});
+fromHash();
+</script>
+</body>
+</html>
